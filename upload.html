@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Simple RAG PDF QA</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 30px;
+      font-family: Arial, sans-serif;
+      background: #f5f6fa;
+    }
+
+    .container {
+      max-width: 650px;
+      margin: 0 auto;
+      padding: 25px 30px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+      color: #333;
+    }
+
+    input[type="file"] {
+      padding: 12px;
+      border: 2px dashed #999;
+      width: 100%;
+      border-radius: 8px;
+      margin-bottom: 15px;
+      background: #fafafa;
+      cursor: pointer;
+    }
+
+    button {
+      background: #4b7bec;
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      width: 100%;
+      font-size: 16px;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    .loader {
+      display: none;
+      margin: 20px auto;
+      border: 6px solid #eee;
+      border-top: 6px solid #4b7bec;
+      border-radius: 50%;
+      width: 42px;
+      height: 42px;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      100% { transform: rotate(360deg); }
+    }
+
+    .answer-box {
+      margin-top: 20px;
+      padding: 20px;
+      background: #f1f2f6;
+      border-radius: 10px;
+      display: none;
+      white-space: pre-wrap;
+      line-height: 1.5;
+      border-left: 4px solid #4b7bec;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>📄 RAG PDF Question Answering</h2>
+
+    <!-- Upload PDF -->
+    <input type="file" id="pdfInput" accept="application/pdf" />
+    <button onclick="uploadPdf()">Upload PDF</button>
+
+    <div class="loader" id="loader"></div>
+
+    <!-- Ask Question -->
+    <div style="margin-top: 25px;">
+      <input 
+        id="questionInput"
+        type="text"
+        placeholder="Ask a question from the PDF..."
+        style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #ccc;"
+      />
+      <button style="margin-top: 10px;" onclick="askQuestion()">Ask</button>
+    </div>
+
+    <!-- Answer Output -->
+    <div id="answerBox" class="answer-box"></div>
+  </div>
+
+<script>
+const API_URL = "http://localhost:3000/pdf";
+
+// ----------------------
+// 1. Upload PDF
+// ----------------------
+async function uploadPdf() {
+  const fileInput = document.getElementById("pdfInput");
+  const loader = document.getElementById("loader");
+
+  if (!fileInput.files.length) {
+    alert("Please select a PDF to upload");
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("file", fileInput.files[0]);
+
+  loader.style.display = "block";
+
+  try {
+    const res = await fetch(`${API_URL}/upload`, {
+      method: "POST",
+      body: formData,
+    });
+
+    const data = await res.json();
+    loader.style.display = "none";
+
+    alert("PDF uploaded & indexed successfully!");
+    console.log("Upload result:", data);
+  } catch (err) {
+    loader.style.display = "none";
+    alert("Upload failed");
+    console.error(err);
+  }
+}
+
+// ----------------------
+// 2. Ask Question
+// ----------------------
+async function askQuestion() {
+  const question = document.getElementById("questionInput").value;
+  const answerBox = document.getElementById("answerBox");
+
+  if (!question.trim()) {
+    alert("Enter a question");
+    return;
+  }
+
+  answerBox.style.display = "block";
+  answerBox.innerHTML = "⏳ Thinking...";
+
+  try {
+    const res = await fetch(`${API_URL}/query`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    });
+
+    const data = await res.json();
+    answerBox.style.display = "block";
+    answerBox.innerHTML = `📘 <strong>Answer:</strong><br><br>${data.answer}`;
+  } catch (err) {
+    answerBox.innerHTML = "❌ Error fetching answer";
+    console.error(err);
+  }
+}
+</script>
+
+</body>
+</html>
